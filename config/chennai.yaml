@@ -1,0 +1,239 @@
+# =============================================================================
+# Chennai study configuration
+# =============================================================================
+# Everything city-specific lives here. Retargeting the pipeline to another city
+# should mean writing a new file like this one, not editing source.
+# =============================================================================
+
+city:
+  name: Chennai
+  country: India
+  # Full analysis extent. Deliberately wider than the built-up area so the
+  # SUHI rural reference (physics/suhi.py) has genuine non-urban land to the
+  # west and south to draw from. The east edge is the Bay of Bengal.
+  bbox_wgs84: [80.00, 12.75, 80.40, 13.35]
+  # Greater Chennai Corporation core, used for reporting and map framing.
+  core_bbox_wgs84: [80.15, 12.83, 80.32, 13.24]
+  center_wgs84: [80.2707, 13.0827]      # Chennai Central / Park Town
+
+grid:
+  crs: "EPSG:32644"        # UTM zone 44N — correct for 78-84 E
+  resolution_m: 30         # Landsat native; everything resamples onto this
+  resampling:
+    continuous: bilinear   # reflectance, temperature, DEM
+    categorical: nearest   # LULC, LCZ
+
+# -----------------------------------------------------------------------------
+# Scene selection
+# -----------------------------------------------------------------------------
+# Chennai's cloud climatology drives these windows. Verified counts over the
+# AOI for 2021-2025 at <20% cloud: Jan-Apr = 42 scenes, May-Jun = 10,
+# Jul-Dec = 22 (NE monsoon Oct-Dec is largely unusable).
+#
+# So the hot season is pooled across years rather than taken from one date;
+# a single-date analysis here would be an accident of cloud cover.
+landsat:
+  collection: landsat-c2-l2
+  platforms: [landsat-8, landsat-9]
+  max_cloud_cover: 20
+  date_range: ["2021-01-01", "2025-12-31"]
+  # Chennai hot season: Mar-Jun peak, Feb included to gain usable scenes.
+  hot_season_months: [2, 3, 4, 5, 6]
+  # Scenes at <5% cloud in the hot season — the primary analysis set.
+  # Used when `--scene-set primary` is passed.
+  primary_scenes:
+    - "2024-05-31"    # 2.3% cloud, peak heat  <- headline scene
+    - "2022-05-26"    # 1.9% cloud, peak heat
+    - "2024-04-29"    # 4.5%
+    - "2025-04-24"    # 3.8%
+    - "2023-04-19"    # 2.5%
+    - "2024-03-12"    # 0.2%
+    - "2025-03-15"    # 0.6%
+    - "2025-03-07"    # 1.0%
+    - "2023-03-02"    # 0.5%
+    - "2023-02-22"    # 0.3%
+  headline_scene: "2024-05-31"
+
+  # Landsat 8/9 TIRS band 10 Planck constants (USGS Collection 2).
+  planck:
+    K1: 774.8853
+    K2: 1321.0789
+  # Collection 2 Level-2 scaling. Applied in acquire/landsat.py.
+  scaling:
+    surface_reflectance: {scale: 0.0000275, offset: -0.2}
+    surface_temperature: {scale: 0.00341802, offset: 149.0}
+    emissivity:          {scale: 0.0001,     offset: 0.0}
+    atran:               {scale: 0.0001,     offset: 0.0}
+    radiance:            {scale: 0.001,      offset: 0.0}   # trad/urad/drad
+
+sentinel2:
+  collection: sentinel-2-l2a
+  max_cloud_cover: 20
+  resolution_m: 10
+
+lulc:
+  primary: io-lulc-annual-v02      # Impact Observatory 10 m annual
+  crosscheck: esa-worldcover       # independent 10 m, disagreement -> uncertainty layer
+  years: [2021, 2022, 2023]
+
+dem:
+  collection: cop-dem-glo-30
+
+# -----------------------------------------------------------------------------
+# OpenStreetMap / urban morphology
+# -----------------------------------------------------------------------------
+osm:
+  overpass_url: "https://overpass-api.de/api/interpreter"
+  timeout_s: 180
+  # Overpass rejects very large single queries; the AOI is tiled.
+  tile_deg: 0.08
+  # Building height fallback when neither `height` nor `building:levels` is
+  # tagged. Indian urban typical floor-to-floor.
+  default_storey_height_m: 3.2
+  default_height_m: 6.4            # assume 2 storeys when wholly untagged
+
+morphology:
+  # UHI is a neighbourhood phenomenon, not a pixel one, so every morphology
+  # metric is computed at several radii and all are offered to the model.
+  radii_m: [100, 300, 500]
+  svf:
+    n_directions: 16
+    max_radius_m: 100
+
+# -----------------------------------------------------------------------------
+# Meteorology
+# -----------------------------------------------------------------------------
+era5:
+  dataset: reanalysis-era5-land
+  variables:
+    - 2m_temperature
+    - 2m_dewpoint_temperature
+    - 10m_u_component_of_wind
+    - 10m_v_component_of_wind
+    - surface_solar_radiation_downwards
+    - surface_thermal_radiation_downwards
+  # Landsat overpass over Chennai is ~10:20-10:35 IST = ~04:50-05:05 UTC.
+  # ERA5 hours bracketing that, plus afternoon for the diurnal argument.
+  hours_utc: [4, 5, 6, 9, 12]
+
+ecostress:
+  # AppEEARS product ids. ECOSTRESS's drifting overpass is the only route to
+  # diurnal information here, so it is worth the auth friction.
+  products:
+    lst: "ECO_L2T_LSTE.002"
+  layers: ["LST", "QC", "EmisWB"]
+
+cpcb:
+  # Chennai CPCB/IMD stations used for independent air-temperature validation.
+  stations:
+    - {name: "Alandur Bus Depot",        lat: 13.0033, lon: 80.1900}
+    - {name: "Manali",                   lat: 13.1667, lon: 80.2600}
+    - {name: "Manali Village",           lat: 13.1854, lon: 80.2646}
+    - {name: "Velachery Res. Area",      lat: 12.9800, lon: 80.2200}
+    - {name: "Royapuram",                lat: 13.1122, lon: 80.2900}
+    - {name: "Perungudi",                lat: 12.9600, lon: 80.2400}
+    - {name: "Kodungaiyur",              lat: 13.1400, lon: 80.2500}
+    - {name: "Arumbakkam",               lat: 13.0700, lon: 80.2100}
+    - {name: "Nungambakkam (IMD)",       lat: 13.0674, lon: 80.2376}
+    - {name: "Meenambakkam (IMD)",       lat: 12.9941, lon: 80.1709}
+
+# -----------------------------------------------------------------------------
+# Physics
+# -----------------------------------------------------------------------------
+physics:
+  emissivity:
+    # NDVI-threshold method (Sobrino et al.). Bare-soil and full-vegetation
+    # NDVI endpoints, tuned for tropical urban India.
+    ndvi_soil: 0.20
+    ndvi_veg: 0.65
+    eps_vegetation: 0.985
+    eps_soil: 0.960
+    eps_water: 0.991
+    eps_built: 0.946
+    cavity_effect: 0.005      # d_eps for heterogeneous mixed pixels
+  energy_balance:
+    stefan_boltzmann: 5.670374419e-8
+    rho_air: 1.16             # kg/m3 at ~30 C
+    cp_air: 1005.0            # J/kg/K
+    # Ground heat flux ratio G/Rn by broad surface class (Oke, Grimmond).
+    G_ratio:
+      built: 0.30
+      impervious: 0.35
+      bare: 0.28
+      vegetation: 0.12
+      water: 0.50
+    aerodynamic_resistance_s_m: 50.0   # neutral-stability default
+  suhi:
+    # Rural reference is matched on elevation and LULC rather than taken from
+    # a naive buffer ring, which in Chennai would otherwise sample the sea.
+    # Names must match the harmonised scheme in acquire/lulc.py:
+    # water | trees | grass | crops | built | bare | wetland
+    reference_lulc: [trees, grass, crops]
+    elevation_tolerance_m: 20
+    exclude_water: true
+    min_distance_from_urban_m: 2000
+
+# -----------------------------------------------------------------------------
+# Model
+# -----------------------------------------------------------------------------
+model:
+  target: lst                 # lst | air_temperature | heat_index
+  device: auto                # auto | cuda | cpu
+  seed: 42
+  pinn:
+    hidden: [256, 256, 128]
+    dropout: 0.10
+    activation: silu          # smooth — matters, monotonicity uses input grads
+    epochs: 200
+    batch_size: 8192
+    lr: 0.001
+    weight_decay: 0.00001
+    loss_weights:
+      data: 1.0
+      seb: 0.10               # surface energy balance residual
+      mono: 0.50              # monotonicity — the term that makes scenarios trustworthy
+      smooth: 0.01
+    # Sign constraints enforced on d(LST)/d(feature) via autograd.
+    # These encode physics the data alone will not teach: vegetation correlates
+    # with affluent low-density suburbs, so an unconstrained model can learn
+    # that planting trees warms the city.
+    monotonic:
+      ndvi: negative
+      fvc: negative
+      albedo: negative
+      tree_frac: negative
+      water_frac: negative
+      ndbi: positive
+      impervious_frac: positive
+      built_frac: positive
+  validation:
+    # Random CV over spatially autocorrelated pixels inflates R^2 badly.
+    # Both are reported so the difference is visible rather than hidden.
+    strategies: [spatial_block, random, leave_one_date_out]
+    spatial_block_size_m: 3000
+    n_folds: 5
+    test_fraction: 0.20
+
+# -----------------------------------------------------------------------------
+# Optimization
+# -----------------------------------------------------------------------------
+optimization:
+  default_budget_inr: 500000000        # 50 crore
+  methods: [greedy, nsga2]
+  nsga2:
+    population: 120
+    generations: 80
+  objectives: [cooling, cost, equity]
+  # Connected green corridors outperform scattered patches, so contiguity is
+  # rewarded rather than left to chance.
+  adjacency_bonus: 0.15
+  equity:
+    enabled: true
+    # The hottest pixel and the most harmed pixel are not the same pixel.
+    weight_exponent: 1.0
+
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  outputs: outputs

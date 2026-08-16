@@ -1,0 +1,34 @@
+spatial-block fold 0: train 1,564,864 / test 435,136
+[pinn] 1,564,864 train rows, 59 features, device=cuda
+[pinn] gradient-matched physics targets: ['albedo', 'emissivity']
+[pinn] epoch   0  data 2.646  phys 12.798  mono 0.00065  | val RMSE 1.791 K  R2 0.860
+[pinn] epoch  20  data 0.794  phys 1.456  mono 0.00061  | val RMSE 1.273 K  R2 0.929
+[pinn] epoch  40  data 0.720  phys 1.498  mono 0.00077  | val RMSE 1.244 K  R2 0.933
+[pinn] epoch  60  data 0.662  phys 1.506  mono 0.00088  | val RMSE 1.199 K  R2 0.937
+[pinn] epoch  80  data 0.628  phys 1.182  mono 0.00084  | val RMSE 1.184 K  R2 0.939
+[pinn] epoch 100  data 0.609  phys 1.152  mono 0.00090  | val RMSE 1.185 K  R2 0.939
+[pinn] epoch 120  data 0.597  phys 1.131  mono 0.00090  | val RMSE 1.169 K  R2 0.940
+[pinn] epoch 140  data 0.589  phys 1.116  mono 0.00095  | val RMSE 1.170 K  R2 0.940
+[pinn] epoch 160  data 0.584  phys 1.109  mono 0.00097  | val RMSE 1.167 K  R2 0.941
+[pinn] epoch 180  data 0.582  phys 1.102  mono 0.00096  | val RMSE 1.167 K  R2 0.941
+[pinn] epoch 199  data 0.581  phys 1.099  mono 0.00098  | val RMSE 1.166 K  R2 0.941
+TRAIN TIME 1052s
+METRICS {
+  "n": 435136,
+  "rmse": 1.166117548942566,
+  "mae": 0.8688125610351562,
+  "bias": 0.05751748010516167,
+  "r2": 0.9408253909456831,
+  "monotonicity_violations": {
+    "ndvi": 0.0011,
+    "fvc": 0.0165,
+    "albedo": 0.0,
+    "tree_frac": 0.0032,
+    "water_frac": 0.00235,
+    "ndbi": 0.0011,
+    "impervious_frac": 0.00145,
+    "built_frac": 0.00185
+  },
+  "max_violation_rate": 0.0165
+}
+PINN DONE

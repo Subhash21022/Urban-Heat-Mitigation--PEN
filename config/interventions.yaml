@@ -1,0 +1,224 @@
+# =============================================================================
+# Cooling intervention catalogue
+# =============================================================================
+# The core design decision here: an intervention perturbs *co-varying* features,
+# never a single one. Planting a tree does not simply raise NDVI — it raises
+# fractional vegetation cover and evapotranspiration, lowers sky view factor,
+# and actually *lowers* albedo (canopy is darker than the pavement it shades).
+# A single-feature nudge would produce confident nonsense.
+#
+# `mode` semantics, applied per pixel and weighted by `coverage`:
+#   set      -> absolute value
+#   set_min  -> raise to at least value (no effect if already higher)
+#   set_max  -> lower to at most value
+#   delta    -> additive
+#   scale    -> multiplicative
+#
+# `uncertainty` gives the low/high bracket used to propagate error bounds into
+# the reported degrees-Celsius reduction. Ranges come from the urban-climate
+# literature; they are wide on purpose, because a narrow claim here would be
+# dishonest.
+#
+# Costs are Indian market rates in INR per square metre of treated area,
+# inclusive of installation and initial maintenance. They are order-of-magnitude
+# planning figures, not tender estimates.
+# =============================================================================
+
+interventions:
+
+  # ---------------------------------------------------------------------------
+  cool_roof:
+    name: "Cool / reflective roof"
+    description: >
+      High-albedo elastomeric coating on existing roof slabs. The cheapest
+      intervention per square metre and the fastest to deploy, which is why it
+      dominates most budget-constrained solutions.
+    applicable_to: [built]
+    requires: {min_built_frac: 0.30}
+    coverage: 0.70              # roof area actually coatable (excl. plant, tanks, access)
+    cost_per_m2_inr: 350
+    lifetime_years: 12
+    feature_deltas:
+      albedo:      {mode: set_min, value: 0.60, uncertainty: [0.50, 0.70]}
+      emissivity:  {mode: set_min, value: 0.92, uncertainty: [0.90, 0.94]}
+    expected_delta_lst_c: [-3.0, -1.0]
+    notes: >
+      Roof-surface reduction is far larger (10-15 C) than the 30 m pixel-mean
+      reduction reported here. Do not conflate the two.
+
+  # ---------------------------------------------------------------------------
+  green_roof:
+    name: "Green roof (extensive)"
+    description: >
+      Shallow-substrate sedum/grass roof. Cools by evapotranspiration rather
+      than reflection, so unlike a cool roof it keeps working at night.
+    applicable_to: [built]
+    requires: {min_built_frac: 0.30}
+    coverage: 0.50              # structural load limits retrofit coverage
+    cost_per_m2_inr: 2500
+    lifetime_years: 30
+    feature_deltas:
+      albedo:      {mode: set_min, value: 0.25, uncertainty: [0.20, 0.30]}
+      ndvi:        {mode: set_min, value: 0.45, uncertainty: [0.35, 0.55]}
+      fvc:         {mode: set_min, value: 0.60, uncertainty: [0.45, 0.75]}
+      grass_frac:  {mode: delta,   value: 0.35, uncertainty: [0.25, 0.45]}
+      emissivity:  {mode: set_min, value: 0.97, uncertainty: [0.96, 0.98]}
+    expected_delta_lst_c: [-4.0, -1.5]
+    notes: >
+      Water demand is a real constraint in Chennai. Irrigation cost is not
+      included in cost_per_m2_inr and should be flagged in any recommendation.
+
+  # ---------------------------------------------------------------------------
+  street_trees:
+    name: "Street trees / urban canopy"
+    description: >
+      Native broad-canopy species along streets and in setbacks. The strongest
+      per-square-metre cooling available, and the only one that also cuts
+      pedestrian mean radiant temperature through shade.
+    applicable_to: [built, grass, bare, crops]
+    excludes: [water, wetland]
+    coverage: 0.25              # realistic street/setback area available
+    cost_per_m2_inr: 250        # ~INR 6000/tree over ~25 m2 mature canopy, 3 yr maintenance
+    lifetime_years: 40
+    feature_deltas:
+      ndvi:            {mode: delta,   value:  0.25, uncertainty: [0.15, 0.35]}
+      fvc:             {mode: delta,   value:  0.35, uncertainty: [0.20, 0.45]}
+      tree_frac:       {mode: delta,   value:  0.30, uncertainty: [0.20, 0.40]}
+      svf:             {mode: delta,   value: -0.20, uncertainty: [-0.30, -0.10]}
+      impervious_frac: {mode: delta,   value: -0.10, uncertainty: [-0.15, -0.05]}
+      albedo:          {mode: delta,   value: -0.03, uncertainty: [-0.05, -0.01]}
+    expected_delta_lst_c: [-5.0, -1.0]
+    notes: >
+      Albedo *decreases* — canopy is darker than the pavement it covers. Cooling
+      comes from transpiration and shading in spite of that, which is exactly the
+      co-variation a single-feature model would get backwards.
+      Lower SVF also traps longwave at night, weakening nocturnal cooling; the
+      daytime benefit modelled here is not the whole diurnal story.
+
+  # ---------------------------------------------------------------------------
+  urban_park:
+    name: "Urban park / pocket forest"
+    description: >
+      Conversion of vacant, degraded or encroached land to dense mixed planting.
+      Miyawaki-style pocket forests are the realistic form factor in Chennai.
+    applicable_to: [bare, grass, built]
+    requires: {max_built_frac: 0.50}
+    coverage: 0.90
+    cost_per_m2_inr: 1200       # landscaping and irrigation; excludes land acquisition
+    lifetime_years: 50
+    feature_deltas:
+      ndvi:            {mode: set_min, value:  0.65, uncertainty: [0.55, 0.75]}
+      fvc:             {mode: set_min, value:  0.80, uncertainty: [0.70, 0.90]}
+      tree_frac:       {mode: set_min, value:  0.40, uncertainty: [0.30, 0.55]}
+      grass_frac:      {mode: set_min, value:  0.40, uncertainty: [0.30, 0.50]}
+      impervious_frac: {mode: set_max, value:  0.05, uncertainty: [0.02, 0.10]}
+      built_frac:      {mode: set_max, value:  0.00, uncertainty: [0.00, 0.05]}
+      albedo:          {mode: set,     value:  0.18, uncertainty: [0.15, 0.21]}
+      svf:             {mode: set_max, value:  0.75, uncertainty: [0.65, 0.85]}
+    expected_delta_lst_c: [-6.0, -2.0]
+    notes: >
+      Land acquisition cost is excluded and will dominate in central Chennai.
+      Treat park siting output as "where it would help most", not "where it is affordable".
+
+  # ---------------------------------------------------------------------------
+  cool_pavement:
+    name: "High-albedo (cool) pavement"
+    description: >
+      Reflective surface treatment on roads, parking and paved open space.
+    applicable_to: [built, bare]
+    coverage: 0.60
+    cost_per_m2_inr: 700
+    lifetime_years: 8
+    feature_deltas:
+      albedo:     {mode: set_min, value: 0.35, uncertainty: [0.28, 0.42]}
+      emissivity: {mode: set_min, value: 0.93, uncertainty: [0.91, 0.95]}
+    expected_delta_lst_c: [-2.5, -0.5]
+    notes: >
+      Genuinely contested. Cool pavement lowers surface temperature but reflects
+      shortwave onto pedestrians, and several studies find it *raises* mean
+      radiant temperature at body height. Reported alongside a pedestrian-comfort
+      caveat, never recommended for high-footfall streets without it.
+
+  # ---------------------------------------------------------------------------
+  permeable_pavement:
+    name: "Permeable / evaporative pavement"
+    description: >
+      Porous paving that stores rainwater and releases it evaporatively. Pairs
+      naturally with Chennai's flood-management agenda.
+    applicable_to: [built, bare]
+    coverage: 0.40
+    cost_per_m2_inr: 1400
+    lifetime_years: 15
+    feature_deltas:
+      albedo:          {mode: set_min, value:  0.25, uncertainty: [0.20, 0.30]}
+      impervious_frac: {mode: delta,   value: -0.40, uncertainty: [-0.50, -0.30]}
+    expected_delta_lst_c: [-3.0, -0.5]
+    notes: >
+      Cooling is strongly conditional on antecedent rainfall — near zero in a dry
+      May, substantial in a wet October. Seasonally conditional by nature.
+
+  # ---------------------------------------------------------------------------
+  wetland_restoration:
+    name: "Wetland / water body restoration"
+    description: >
+      Desilting, bund repair and encroachment removal on tanks, eris and marsh.
+      Pallikaranai marsh is the flagship case for Chennai.
+    applicable_to: [wetland, bare, grass, crops]
+    coverage: 0.85
+    cost_per_m2_inr: 800
+    lifetime_years: 50
+    feature_deltas:
+      water_frac:      {mode: set_min, value:  0.60, uncertainty: [0.45, 0.80]}
+      ndwi:            {mode: set_min, value:  0.30, uncertainty: [0.20, 0.45]}
+      fvc:             {mode: set_min, value:  0.50, uncertainty: [0.35, 0.65]}
+      albedo:          {mode: set,     value:  0.10, uncertainty: [0.07, 0.13]}
+      emissivity:      {mode: set_min, value:  0.99, uncertainty: [0.98, 0.995]}
+      impervious_frac: {mode: set_max, value:  0.02, uncertainty: [0.00, 0.05]}
+    expected_delta_lst_c: [-7.0, -2.0]
+    notes: >
+      Water's high thermal inertia makes the daytime cooling large but the
+      nocturnal effect weakly warming. The advective downwind benefit
+      (roughly 100-300 m) is not captured by a per-pixel model and is therefore
+      an underestimate, which is the safe direction to err.
+
+# =============================================================================
+# Bundled strategies — interventions are rarely deployed alone
+# =============================================================================
+bundles:
+  cool_city_lite:
+    name: "Low-cost retrofit"
+    components: [cool_roof, cool_pavement]
+    description: "Cheapest broad coverage. Maximises area treated per rupee."
+
+  green_chennai:
+    name: "Green infrastructure"
+    components: [street_trees, urban_park, green_roof]
+    description: "Slower and costlier, but delivers shade, air quality and nocturnal benefit."
+
+  blue_green:
+    name: "Blue-green corridor"
+    components: [wetland_restoration, street_trees, urban_park]
+    description: >
+      Chennai-specific: couples marsh and eri restoration to canopy along the
+      Adyar, Cooum and Buckingham Canal corridors. Cooling and flood mitigation
+      share the same footprint.
+
+  balanced:
+    name: "Balanced portfolio"
+    components: [cool_roof, street_trees, urban_park, wetland_restoration]
+    description: "Default for the multi-objective optimiser."
+
+# =============================================================================
+# Feasibility masking
+# =============================================================================
+# Physical impossibility is enforced before optimisation, so the optimiser never
+# proposes trees on open water or a green roof on a vacant plot.
+feasibility:
+  never_treat:
+    - water               # except where wetland_restoration explicitly targets it
+  protected_classes:
+    # Existing assets are not "improvable" — treating them would double-count
+    # cooling the city already has.
+    - {class: trees, block: [street_trees, urban_park]}
+    - {class: water, block: [cool_roof, green_roof, cool_pavement, permeable_pavement]}
+  min_intervention_area_m2: 900     # one 30 m pixel; below this, delivery is impractical

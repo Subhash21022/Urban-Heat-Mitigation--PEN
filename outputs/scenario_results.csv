@@ -1,0 +1,8 @@
+intervention,mean_delta_lst_c,uncertainty_range_c,lit_low,lit_high,share_treatable_pct,cost_inr_crore,verdict
+wetland_restoration,-7.704,"(-9.963, -6.14)",-7.0,-2.0,54.6,66796.2,ok
+urban_park,-4.99,"(-5.993, -3.692)",-6.0,-2.0,47.4,92189.8,ok
+cool_roof,-3.076,"(-3.856, -2.308)",-3.0,-1.0,10.2,4516.3,ok
+green_roof,-1.701,"(-2.625, -0.807)",-4.0,-1.5,10.2,23042.5,ok
+street_trees,-1.671,"(-2.323, -0.977)",-5.0,-1.0,71.9,8085.7,ok
+cool_pavement,-1.19,"(-1.672, -0.728)",-2.5,-0.5,30.4,22988.9,ok
+permeable_pavement,-0.452,"(-0.64, -0.275)",-3.0,-0.5,30.4,30651.8,ok
